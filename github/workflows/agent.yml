@@ -1,0 +1,42 @@
+name: Run Autonomous Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: "Nombre d'itérations de la boucle agentique"
+        required: false
+        default: "5"
+  schedule:
+    - cron: "0 */6 * * *"   # toutes les 6 heures
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Exécuter la boucle de l'agent
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          LOG_LEVEL: INFO
+        run: |
+          python run.py loop --iterations "${{ github.event.inputs.iterations || '5' }}"
+
+      - name: Sauvegarder l'état de la mémoire (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-memory-state
+          path: memory/state.json
+          if-no-files-found: ignore

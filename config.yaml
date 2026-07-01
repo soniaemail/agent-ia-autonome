@@ -1,0 +1,41 @@
+agent:
+  name: "AutoAgent"
+  version: "1.0.0"
+  max_iterations: 10
+  loop_interval_seconds: 2
+  log_level: "INFO"
+  log_file: "logs/agent.log"
+
+memory:
+  json_path: "memory/state.json"
+  vector_index_path: "memory/vector.index"
+  vector_dim: 384
+  max_short_term_items: 50
+
+tools:
+  http:
+    timeout_seconds: 10
+    allowed_domains: []   # vide = pas de restriction (à durcir en prod)
+  filesystem:
+    sandbox_dir: "workspace"
+    max_file_size_mb: 5
+  shell:
+    enabled: true
+    allowed_commands:
+      - "echo"
+      - "ls"
+      - "pwd"
+      - "date"
+      - "python3"
+    timeout_seconds: 15
+
+skills:
+  enabled:
+    - web_search
+    - text_analysis
+    - task_manager
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  require_api_key: true
