@@ -99,6 +99,14 @@ def fmt_ts(ts: float | None) -> str:
     return datetime.fromtimestamp(ts).strftime("%d/%m/%Y %H:%M:%S") if ts else ""
 
 
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|$<>~])")
+
+
+def md_escape(text: str) -> str:
+    """Échappe le Markdown (et le « $ » du LaTeX) d'un texte venant d'une source externe."""
+    return _MD_SPECIAL.sub(r"\\\1", text)
+
+
 def count(status: str) -> int:
     return len(memory.list_tasks(status=status))
 
@@ -134,7 +142,17 @@ def render_result(task: dict[str, Any]) -> None:
         if keywords:
             df = pd.DataFrame(keywords, columns=["Mot-clé", "Occurrences"]).set_index("Mot-clé")
             st.bar_chart(df, horizontal=True)
+    elif task.get("type") == "web_search" and "results" in result:
+        hits = result["results"]
+        st.caption(f"{len(hits)} résultat(s) pour « {result.get('query')} » · "
+                   f"source : {result.get('source', '')}")
+        if not hits:
+            st.info("Aucun article trouvé. Essayez d'autres mots-clés.")
+        for hit in hits:
+            st.markdown(f"**[{md_escape(hit['title'])}]({hit['url']})**  \n"
+                        f"{md_escape(hit['snippet'])}")
     elif task.get("type") == "web_search":
+        # Ancien format (page HTML brute), conservé pour les tâches déjà enregistrées.
         st.write(f"**Requête :** {result.get('query')} — code HTTP {result.get('status_code')}")
         st.code(result.get("snippet", ""), language="html", wrap_lines=True)
     else:
@@ -231,8 +249,11 @@ with tab_new:
                                 placeholder="Collez ici le texte que l'agent doit analyser…")
             payload = {"text": text}
         elif task_type == "web_search":
-            query = st.text_input("Recherche", placeholder="ex : agents IA autonomes")
-            payload = {"query": query}
+            q_col, lang_col, limit_col = st.columns([4, 1, 1])
+            query = q_col.text_input("Recherche", placeholder="ex : agents IA autonomes")
+            lang = lang_col.selectbox("Langue", ["fr", "en", "es", "de", "it"])
+            limit = limit_col.number_input("Résultats", 1, 10, 5)
+            payload = {"query": query, "lang": lang, "limit": int(limit)}
         elif task_type == "task_manager":
             action = st.radio("Action", ["list", "create", "update"], horizontal=True,
                               format_func={"list": "Lister", "create": "Créer une sous-tâche",

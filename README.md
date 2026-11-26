@@ -13,7 +13,7 @@ agent-ia-autonome/
 │   ├── memory.py          # Mémoire persistante (JSON) + mémoire vectorielle (FAISS)
 │   ├── tools.py            # Outils sandboxés : HTTP, fichiers, shell restreint
 │   └── skills/
-│       ├── web_search.py       # Recherche web
+│       ├── web_search.py       # Recherche (API Wikipédia)
 │       ├── text_analysis.py    # Analyse de texte (mots-clés, stats)
 │       └── task_manager.py     # Gestion de tâches internes (CRUD)
 ├── api/

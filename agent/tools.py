@@ -52,10 +52,11 @@ class HttpTool:
         if self.allowed_domains and parsed.netloc not in self.allowed_domains:
             raise ToolError(f"Domaine non autorisé : {parsed.netloc}")
 
-    def get(self, url: str, params: dict | None = None) -> dict[str, Any]:
+    def get(self, url: str, params: dict | None = None,
+            headers: dict | None = None) -> dict[str, Any]:
         self._check_url(url)
         try:
-            resp = requests.get(url, params=params, timeout=self.timeout_seconds)
+            resp = requests.get(url, params=params, headers=headers, timeout=self.timeout_seconds)
             return {
                 "status_code": resp.status_code,
                 "text": resp.text[:20000],  # limite de taille pour éviter les abus mémoire
