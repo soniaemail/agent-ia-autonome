@@ -10,3 +10,4 @@ venv/
 .venv/
 workspace/
 logs/
+memory/sessions/

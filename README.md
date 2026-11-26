@@ -89,8 +89,10 @@ streamlit run app.py
 # Application disponible sur http://localhost:8501
 ```
 
-L'application relit la mémoire à chaque action : elle reste synchronisée avec les
-tâches soumises via la CLI (`run.py`) ou l'API REST.
+Chaque visiteur a sa **propre mémoire** (`memory/sessions/<id>.json`), identifiée par
+le paramètre `?session=` de l'URL et effacée après 24 h d'inactivité. Pour utiliser en
+local la mémoire commune à la CLI (`run.py`) et à l'API REST, ajouter
+`AGENT_SHARED_MEMORY=1` dans `.env`.
 
 ### Démarrer l'API REST
 

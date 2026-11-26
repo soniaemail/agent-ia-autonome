@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -43,9 +45,52 @@ def get_config() -> dict:
     return load_config(os.getenv("AGENT_CONFIG_PATH", "config.yaml"))
 
 
+# Par défaut, chaque visiteur a sa propre mémoire (indispensable pour une app publique).
+# En local, AGENT_SHARED_MEMORY=1 (dans .env) fait utiliser la mémoire commune à la CLI et à l'API.
+SHARED_MEMORY = os.getenv("AGENT_SHARED_MEMORY", "").strip().lower() in ("1", "true", "yes")
+SESSIONS_DIR = Path("memory/sessions")
+SESSION_TTL_HOURS = 24
+_SESSION_ID_RE = re.compile(r"[0-9a-f]{32}")
+
+
+def visitor_id() -> str:
+    """Identifiant aléatoire du visiteur, gardé dans l'URL pour survivre à un rafraîchissement."""
+    sid = st.query_params.get("session", "")
+    # L'URL est contrôlée par le visiteur : on n'accepte qu'un identifiant hexadécimal strict,
+    # ce qui empêche toute sortie du dossier des sessions (« ../ »).
+    if not _SESSION_ID_RE.fullmatch(sid):
+        sid = uuid.uuid4().hex
+        st.query_params["session"] = sid
+    return sid
+
+
+@st.cache_data(ttl=3600)
+def purge_old_sessions() -> None:
+    """Supprime (au plus une fois par heure) les mémoires inactives depuis plus de 24 h."""
+    limit = time.time() - SESSION_TTL_HOURS * 3600
+    for path in SESSIONS_DIR.glob("*"):
+        if path.is_file() and path.stat().st_mtime < limit:
+            path.unlink(missing_ok=True)
+
+
+base_config = get_config()
+if SHARED_MEMORY:
+    agent_config = base_config
+else:
+    purge_old_sessions()
+    sid = visitor_id()
+    agent_config = {
+        **base_config,
+        "memory": {
+            **base_config["memory"],
+            "json_path": str(SESSIONS_DIR / f"{sid}.json"),
+            "vector_index_path": str(SESSIONS_DIR / f"{sid}.index"),
+        },
+    }
+
 # L'agent est reconstruit à chaque rendu : la mémoire est relue depuis le disque, ce qui
 # garde l'app synchronisée avec les tâches ajoutées via la CLI (run.py) ou l'API.
-agent = build_agent(get_config())
+agent = build_agent(agent_config)
 memory = agent.memory
 config = agent.config
 
@@ -135,6 +180,11 @@ with st.sidebar:
     agent_cfg = config.get("agent", {})
     st.title(f"🤖 {agent_cfg.get('name', 'Agent')}")
     st.caption(f"Version {agent_cfg.get('version', '?')}")
+    if SHARED_MEMORY:
+        st.info("🔗 Mémoire partagée avec la CLI et l'API.")
+    else:
+        st.info(f"🔒 Mémoire privée à votre session, effacée après {SESSION_TTL_HOURS} h "
+                "d'inactivité. Gardez cette URL pour la retrouver.")
 
     # Rempli à la fin du script, pour refléter les tâches exécutées pendant ce rendu.
     stats_placeholder = st.empty()
@@ -150,7 +200,7 @@ with st.sidebar:
     )
 
     with st.expander("Zone de danger"):
-        confirm = st.checkbox("Je veux effacer toutes les tâches et la mémoire")
+        confirm = st.checkbox("Je veux effacer toutes mes tâches et ma mémoire")
         if st.button("Réinitialiser la mémoire", disabled=not confirm, type="primary"):
             for p in (config["memory"]["json_path"], config["memory"]["vector_index_path"]):
                 Path(p).unlink(missing_ok=True)
