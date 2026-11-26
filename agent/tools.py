@@ -15,6 +15,14 @@ from urllib.parse import urlparse
 
 import requests
 
+try:
+    # Utilise le magasin de certificats du système (Windows/macOS) : évite les erreurs
+    # CERTIFICATE_VERIFY_FAILED derrière un antivirus ou un proxy d'entreprise.
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 logger = logging.getLogger("agent.tools")
 
 # Motifs interdits dans toute commande shell, quelle que soit la liste blanche.

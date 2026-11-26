@@ -77,6 +77,21 @@ python run.py submit --type text_analysis --payload '{"text": "Bonjour, ceci est
 python run.py loop --iterations 5
 ```
 
+### Application web (Streamlit)
+
+Une interface graphique permet de piloter l'agent sans ligne de commande :
+créer des tâches, lancer la boucle agentique et voir chaque étape
+(perception → planification → action → feedback), suivre les tâches et
+interroger la mémoire.
+
+```bash
+streamlit run app.py
+# Application disponible sur http://localhost:8501
+```
+
+L'application relit la mémoire à chaque action : elle reste synchronisée avec les
+tâches soumises via la CLI (`run.py`) ou l'API REST.
+
 ### Démarrer l'API REST
 
 ```bash
